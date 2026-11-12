@@ -300,8 +300,8 @@ class ParticleDetector:
 
         # Find peaks in PPI
         try:
-            from skimage.feature import peak_local_maxima
-            coordinates = peak_local_maxima(
+            from skimage.feature import peak_local_max
+            coordinates = peak_local_max(
                 ppi,
                 min_distance=5,
                 threshold_abs=np.percentile(ppi, 95)
@@ -336,8 +336,8 @@ class ParticleDetector:
 
         # Find local maxima with multiple fallback methods
         try:
-            from skimage.feature import peak_local_maxima
-            coordinates = peak_local_maxima(
+            from skimage.feature import peak_local_max
+            coordinates = peak_local_max(
                 smoothed,
                 min_distance=3,
                 threshold_abs=kwargs.get('threshold', self.detection_params['threshold']) * smoothed.max()
