@@ -1,32 +1,51 @@
 """Optional dependency flags and the objects they provide.
 
-Moved from particle_tracking_suite.py. Each flag is False when the package is
-missing; the names it provides are then set to None so the engine modules can
-still import them.
+Each optional package is imported on its own, so a missing one only disables
+the feature that needs it. Names a missing package would provide are set to
+None so the engine modules can still import them.
+
+- HAS_TF       TensorFlow (DeepSinse CNN / SPINN / DL-MSS training)
+- HAS_SKLEARN  scikit-learn (StandardScaler in TrajectoryClassifier)
+- HAS_ML       both of the above (kept for compatibility)
+- HAS_TIFFFILE tifffile (multi-page TIFF / OME-TIFF stacks)
+- HAS_ND2      nd2reader (Nikon .nd2)
+- HAS_IMAGING  both of the above (kept for compatibility)
+- HAS_ADVANCED_ALGORITHMS  advanced_algorithms importable
 """
 
-# Machine learning libraries
 try:
-    import tensorflow as tf
-    from sklearn.ensemble import RandomForestClassifier
-    from sklearn.preprocessing import StandardScaler
-    from sklearn.decomposition import PCA
-    from sklearn.cluster import KMeans, DBSCAN
-    from sklearn.metrics import classification_report, confusion_matrix
-    HAS_ML = True
+    import tensorflow as tf  # noqa: F401
+    HAS_TF = True
 except ImportError:
-    HAS_ML = False
+    HAS_TF = False
+
+try:
+    from sklearn.preprocessing import StandardScaler
+    HAS_SKLEARN = True
+except ImportError:
+    HAS_SKLEARN = False
     StandardScaler = None
+
+HAS_ML = HAS_TF and HAS_SKLEARN
+if not HAS_ML:
     print("Warning: TensorFlow/Scikit-learn not available. ML features disabled.")
 
-# Image I/O libraries
 try:
-    from tifffile import imread as tiff_imread, imsave as tiff_imsave
-    from nd2reader import ND2Reader
-    HAS_IMAGING = True
+    from tifffile import imread as tiff_imread
+    HAS_TIFFFILE = True
 except ImportError:
-    HAS_IMAGING = False
-    tiff_imread = ND2Reader = None
+    HAS_TIFFFILE = False
+    tiff_imread = None
+
+try:
+    from nd2reader import ND2Reader
+    HAS_ND2 = True
+except ImportError:
+    HAS_ND2 = False
+    ND2Reader = None
+
+HAS_IMAGING = HAS_TIFFFILE and HAS_ND2
+if not HAS_IMAGING:
     print("Warning: Advanced imaging libraries not available. Using basic I/O.")
 
 # Import the research-based algorithms

@@ -11,7 +11,7 @@ from typing import Dict, Tuple
 import cv2
 import numpy as np
 
-from .optional import HAS_IMAGING, ND2Reader, tiff_imread
+from .optional import HAS_ND2, HAS_TIFFFILE, ND2Reader, tiff_imread
 
 import logging
 
@@ -30,7 +30,7 @@ class ImageLoader:
         try:
             if file_path.suffix.lower() in ['.tif', '.tiff']:
                 return ImageLoader._load_tiff(file_path, metadata)
-            elif file_path.suffix.lower() == '.nd2' and HAS_IMAGING:
+            elif file_path.suffix.lower() == '.nd2' and HAS_ND2:
                 return ImageLoader._load_nd2(file_path, metadata)
             else:
                 # Fallback to basic image loading
@@ -42,7 +42,7 @@ class ImageLoader:
     @staticmethod
     def _load_tiff(file_path: Path, metadata: Dict) -> Tuple[np.ndarray, Dict]:
         """Load TIFF/OME-TIFF files"""
-        if HAS_IMAGING:
+        if HAS_TIFFFILE:
             images = tiff_imread(str(file_path))
         else:
             # Fallback using OpenCV
