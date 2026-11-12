@@ -13,6 +13,9 @@ from skimage import filters
 
 from .optional import HAS_ADVANCED_ALGORITHMS, DeepSinseDetector
 
+if HAS_ADVANCED_ALGORITHMS:
+    import advanced_algorithms
+
 import logging
 
 logger = logging.getLogger(__name__)
@@ -38,6 +41,7 @@ class ParticleDetector:
 
         # Initialize research detector if available
         self.deepsinse_detector = None
+        self._deepsinse_unavailable = False   # set once CNN training is impossible or has failed
         if HAS_ADVANCED_ALGORITHMS:
             try:
                 self.deepsinse_detector = DeepSinseDetector(roi_size=self.detection_params['roi_size'])
@@ -63,15 +67,24 @@ class ParticleDetector:
 
     def _research_deepsinse_detection(self, image: np.ndarray, **kwargs) -> List[Dict]:
         """Use actual DeepSinse research implementation"""
-        # Train if not already trained
+        # Train once if not already trained. Without TensorFlow, or after one failed attempt,
+        # use the feature-scored ROI fallback for every frame (no retraining per frame).
         if not self.deepsinse_detector.is_trained:
+            if self._deepsinse_unavailable:
+                return self._enhanced_deepsinse_detection(image, **kwargs)
+            if not advanced_algorithms.HAS_TF:
+                self._deepsinse_unavailable = True
+                logger.info("TensorFlow is not installed: DeepSinse uses its feature-scored ROI fallback "
+                            "(no CNN training) for all frames.")
+                return self._enhanced_deepsinse_detection(image, **kwargs)
             logger.info("Training DeepSinse detector...")
             # Create minimal training set from current image
             training_images = np.array([image] * 3)  # Minimal for quick training
             try:
                 self.deepsinse_detector.train(training_images, epochs=10)
             except Exception as e:
-                logger.error(f"DeepSinse training failed: {e}")
+                self._deepsinse_unavailable = True
+                logger.error(f"DeepSinse training failed: {e}; using the feature-scored ROI fallback for all frames")
                 return self._enhanced_deepsinse_detection(image, **kwargs)
 
         # Detect using research method

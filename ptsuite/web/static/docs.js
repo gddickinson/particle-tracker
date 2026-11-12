@@ -25,7 +25,7 @@ route('methods', async () => {
       parameters; confidence is the PPI value relative to its maximum. On low-background movies such as the demo it
       reports many noise peaks.</span></div>
     <div class="card"><b>deepsinse</b><span>With TensorFlow: a small CNN (Conv2D 32 → Dense 64 → softmax) classifies 11×11 ROIs as
-      particle or noise; in the pipeline it is trained for 10 epochs on the current frame. Without TensorFlow: candidate
+      particle or noise; it is trained once, for 10 epochs, on the first frame. Without TensorFlow (or if training fails) it skips training and, for every frame: candidate
       peaks above <i>peak threshold</i> × max of the smoothed image, each ROI scored from SNR, peak-to-background,
       centrality and radial symmetry (weights 0.35/0.25/0.2/0.2), kept above the <i>score threshold</i> and <i>min mass</i>,
       and localised to sub-pixel precision by a 2D Gaussian fit.</span></div>

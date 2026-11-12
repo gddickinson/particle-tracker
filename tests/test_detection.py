@@ -37,3 +37,37 @@ def test_ppi_detection_uses_peak_local_max_with_min_distance():
     for i, (x1, y1) in enumerate(peaks):
         for x2, y2 in peaks[i + 1:]:
             assert max(abs(x1 - x2), abs(y1 - y2)) > 5
+
+
+def test_deepsinse_without_tensorflow_does_not_retrain_every_frame(monkeypatch, caplog):
+    # Without TensorFlow the detector tried (and failed) to train the CNN on every
+    # frame, logging an error each time. It now skips training with one message.
+    import logging
+
+    import advanced_algorithms
+    monkeypatch.setattr(advanced_algorithms, 'HAS_TF', False)
+    det = ParticleDetector()
+    det.method = 'deepsinse'
+    calls = []
+    monkeypatch.setattr(det.deepsinse_detector, 'train', lambda *a, **k: calls.append(1))
+    img = _noisy_image()
+    with caplog.at_level(logging.INFO):
+        outs = [det.detect_particles(img) for _ in range(5)]
+    assert calls == [] and all(o == outs[0] for o in outs) and outs[0]
+    assert sum('TensorFlow' in r.message for r in caplog.records) == 1
+
+
+def test_deepsinse_training_failure_is_not_retried(monkeypatch):
+    import advanced_algorithms
+    monkeypatch.setattr(advanced_algorithms, 'HAS_TF', True)
+    det = ParticleDetector()
+    det.method = 'deepsinse'
+    calls = []
+
+    def fail(*a, **k):
+        calls.append(1)
+        raise RuntimeError("boom")
+    monkeypatch.setattr(det.deepsinse_detector, 'train', fail)
+    for _ in range(4):
+        assert det.detect_particles(_noisy_image())
+    assert calls == [1]
