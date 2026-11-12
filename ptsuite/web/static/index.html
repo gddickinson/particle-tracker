@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Particle Tracking Suite</title>
+<meta name="description" content="Particle detection, linking and motion classification for fluorescence microscopy: try the methods on a movie simulated by the repo's own code.">
+<link rel="icon" href="static/icon.svg">
+<link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="static/style_app.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<header class="top">
+  <a class="brand" href="#/"><span class="mark"></span>Particle Tracking Suite</a>
+  <nav class="groups">
+    <a href="#/track" data-nav="track">Track</a>
+    <a href="#/classify" data-nav="classify">Classify</a>
+    <a href="#/analysis" data-nav="analysis">Analysis</a>
+    <a href="#/run" data-nav="run">Your data</a>
+    <a href="#/methods" data-nav="methods">Methods</a>
+    <a href="#/about" data-nav="about">About</a>
+  </nav>
+  <div class="right"><a class="small mute" href="https://github.com/gddickinson/particle-tracker" target="_blank" rel="noopener">GitHub</a></div>
+</header>
+<main id="app" tabindex="-1"></main>
+<footer class="foot">Particle Tracking Suite · <a href="https://github.com/gddickinson/particle-tracker">source on GitHub</a> · <span id="mode"></span></footer>
+<script type="module" src="static/main.js"></script>
+</body>
+</html>

@@ -21,7 +21,7 @@ This suite implements the latest research developments from 2024-2025:
 ### Classification Techniques
 - **DL-MSS**: Deep Learning + Moment Scaling Spectrum analysis
 - **aTrack**: Probabilistic Bayesian classification (88-95% accuracy)
-- **Advanced HMMs**: Hidden Markov Models for trajectory segmentation
+- **HMMs**: the `hmm` option is currently a placeholder that uses the rule-based classifier
 
 ### Motion Types Detected
 - **Brownian Motion**: Normal diffusion
@@ -66,34 +66,58 @@ Advanced Particle Tracking Suite
 ## 📁 Project Structure
 
 ```
-advanced-particle-tracking-suite/
-├── 📄 README.md                           # Project overview
-├── 📄 CHANGELOG.md                        # Version history
-├── 📄 requirements.txt                    # Python dependencies
-├── 📄 setup.py                           # Package setup
-├── 📄 pyproject.toml                     # Modern Python packaging
-├── 🐳 Dockerfile.{minimal,full,gpu}      # Docker configurations
-├── 🔧 .github/workflows/                 # CI/CD pipelines
-├── 📚 docs/                              # Documentation
-│   ├── 📖 user_guide.md                  # User manual
-│   ├── 🔧 developer_guide.md             # Development guide
-│   ├── 📚 api/                           # API documentation
-│   └── 🏗️ sphinx/                        # Sphinx documentation
-├── 🧪 tests/                             # Test suite
-│   ├── test_detection.py                 # Detection tests
-│   ├── test_tracking.py                  # Tracking tests
-│   ├── test_classification.py            # Classification tests
-│   └── test_integration.py               # Integration tests
-├── 📊 benchmarks/                        # Performance benchmarks
-├── 🔌 plugins/                           # Plugin directory
-├── 📝 examples/                          # Usage examples
-├── 🐍 particle_tracking_suite.py         # Main application
-├── 🧠 advanced_algorithms.py             # Advanced implementations
-├── 🧪 testing_benchmarks.py              # Testing framework
-├── 🔌 plugin_architecture.py             # Plugin system
-├── 🔗 integration_tools.py               # External integrations
-└── 📦 deployment_packaging.py            # Deployment tools
+particle-tracker/
+├── particle_tracking_suite.py   # PyQt5 desktop application (re-exports the engine below)
+├── ptsuite/                     # Qt-free engine: detection, tracking, classification, analysis,
+│   │                            #   image_io, pipeline, synthetic data, metrics, optional deps
+│   └── web/                     # web interface (FastAPI app + static front end)
+├── advanced_algorithms.py       # DeepSinse, SPINN, DL-MSS, aTrack implementations
+├── plugin_architecture.py       # plugin system
+├── integration_tools.py         # ImageJ/TrackMate, napari, MATLAB, trackpy, cloud/HPC helpers
+├── testing_benchmarks.py        # unit tests and benchmark suite
+├── deployment_packaging.py      # generates docs, Dockerfiles, setup.py/pyproject.toml and CI configs
+├── tests/                       # pytest suite (engine regressions, web interface, JS-port fixture)
+├── scripts/                     # static-site build, screenshots, demo/fixture generators
+├── run_web.py                   # starts the web app (http://127.0.0.1:8121)
+└── docs/                        # requirements/installation and API usage notes, screenshots
 ```
+
+Dockerfiles, `setup.py`, `pyproject.toml`, `CHANGELOG.md` and the CI workflows are not stored in the
+repository: `python deployment_packaging.py --action all` generates them.
+
+## 🌐 Web Interface
+
+A browser front end to the same engine, plus a static showcase on GitHub Pages
+(https://gddickinson.github.io/particle-tracker/).
+
+```bash
+pip install -r requirements-web.txt
+python run_web.py            # http://127.0.0.1:8121 (local only)
+```
+
+- **Track**: a demo movie simulated by the suite's own `SyntheticDataGenerator` (seed 40, 40 frames,
+  160×160 px, 10 particles of four motion types) with detections, tracks and ground truth; switch detector
+  (classical, PPI, DeepSinse) and linking parameters and see precision/recall and track completeness
+  (`PerformanceMetrics`).
+- **Classify**: each track's motion type by the rule-based classifier, DL-MSS, aTrack or HMM, against the
+  simulated motion type, with features/model parameters and MSD.
+- **Analysis**: the desktop app's default pipeline on the demo and the AnalysisEngine report.
+- **Your data** (local app): the full pipeline on your own TIFF / OME-TIFF / ND2 stack, CSV export.
+- **Methods / About**: what each method does in this code and its fallbacks without TensorFlow.
+
+On the static site, classical detection, classical linking, the rule-based classifier and the scores run
+in the browser as JavaScript ports (`ptsuite/web/static/*_engine.js`), checked by a node test against the
+Python output on the demo movie (`tests/fixtures/engine_cases.json`); the other methods were run by the
+Python code when the site was built. Results are in pixels and frames.
+
+| Home | Track |
+|---|---|
+| ![Home](docs/img/home.png) | ![Track](docs/img/track.png) |
+| **Classify** | **Analysis** |
+| ![Classify](docs/img/classify.png) | ![Analysis](docs/img/analysis.png) |
+
+Build the static site with `python scripts/build_static.py --out site`; `.github/workflows/pages.yml`
+publishes it on every push to `main`.
 
 ## 🚀 Quick Start Guide
 
@@ -135,8 +159,8 @@ docker run -it --rm \
 #### Option C: Direct Installation
 ```bash
 # Clone repository
-git clone https://github.com/particle-tracking/advanced-suite.git
-cd advanced-suite
+git clone https://github.com/gddickinson/particle-tracker.git
+cd particle-tracker
 
 # Install in development mode
 pip install -e .
@@ -456,14 +480,14 @@ script = hpc.generate_job_script('slurm', 'particle_analysis', [
 ### Run Test Suite
 
 ```bash
-# Full test suite
-python -m pytest tests/ -v
+# Full test suite (engine regressions, the unittest suite in testing_benchmarks.py, web interface)
+python -m pytest tests -q
 
 # Specific tests
-python -m pytest tests/test_detection.py::TestDeepSinseDetector -v
+python -m pytest tests/test_tracking.py -v
 
-# With coverage
-python -m pytest tests/ --cov=particle_tracking_suite --cov-report=html
+# JavaScript ports of detection/linking/classification against the Python output
+node ptsuite/web/static/engines.test.mjs
 ```
 
 ### Generate Synthetic Data for Testing
@@ -512,8 +536,8 @@ We welcome contributions! See the developer guide for:
 ### Development Mode
 
 ```bash
-git clone https://github.com/particle-tracking/advanced-suite.git
-cd advanced-suite
+git clone https://github.com/gddickinson/particle-tracker.git
+cd particle-tracker
 pip install -e .
 ```
 
