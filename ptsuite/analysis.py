@@ -62,7 +62,10 @@ class AnalysisEngine:
             'std_intensity': np.std(intensities) if intensities else 0,
             'mean_mass': np.mean(masses) if masses else 0,
             'mean_confidence': np.mean(confidences) if confidences else 0,
-            'high_confidence_tracks': sum(1 for c in confidences if c > 0.8) if confidences else 0
+            # tracks whose mean detection confidence exceeds 0.8, and the localisations above 0.8
+            'high_confidence_tracks': sum(1 for traj in trajectories
+                                          if traj.get('confidences') and np.mean(traj['confidences']) > 0.8),
+            'high_confidence_localizations': sum(1 for c in confidences if c > 0.8)
         }
 
     def _analyze_enhanced_diffusion(self, trajectories: List[Dict]) -> Dict:
