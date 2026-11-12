@@ -47,10 +47,11 @@ route('methods', async () => {
       and at most 0.3 below the slope over lags 1–4), <i>confined</i> (slope &lt; 0.7, straightness &lt; 0.2, or asphericity
       &gt; 0.6 with straightness &lt; 0.4), <i>anomalous</i> superdiffusion (slope &gt; 1.4 with straightness &lt; 0.4),
       <i>brownian</i> otherwise (or <i>mixed</i> for very variable steps).</span></div>
-    <div class="card"><b>dl_mss</b><span>Splits each track into tracklets (a neural network with TensorFlow, otherwise change points in
-      the smoothed step size), computes the slope of the moment scaling spectrum (SMSS) per tracklet and labels the track
-      <i>immobile</i> (SMSS &lt; 0.2), <i>confined</i>/<i>brownian</i> (&lt; 0.8, by D) or <i>directed</i>. Tracklets
-      shorter than 10 points get SMSS 0, so most demo tracks come out <i>immobile</i>.</span></div>
+    <div class="card"><b>dl_mss</b><span>With TensorFlow: a neural network splits each track into tracklets and a moment
+      scaling spectrum slope (SMSS) per tracklet gives <i>immobile</i> / <i>confined</i> / <i>brownian</i> /
+      <i>directed</i>. Without TensorFlow: the classical moment scaling spectrum of the whole track (moments 0–6, lags up
+      to a third of the track; Ferrari et al. 2001, Ewers et al. 2005): SMSS &lt; 0.25 <i>confined</i>, 0.25–0.75
+      <i>brownian</i>, &gt; 0.75 <i>directed</i> (theory: 0, 0.5, 1), and D from the MSD over lags 1–4.</span></div>
     <div class="card"><b>atrack</b><span>Maximum-likelihood fits of Brownian, directed and confined models with localisation error
       0.03 px, chosen by AIC; confidence is the Akaike weight (reduced when the two best models are within 2 AIC).</span></div>
     <div class="card"><b>hmm</b><span>Currently the rule-based classifier (the code notes it as a placeholder).</span></div>

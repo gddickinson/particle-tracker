@@ -15,7 +15,7 @@ route('analysis', async () => {
     ${r.research_methods_available ? '' : '<span class="badge">advanced_algorithms not importable</span>'}</p>
   <div class="callout">Units are <b>pixels and frames</b>: the engine does not apply the desktop app's pixel size or time
     resolution fields, so D is in px²/frame. Without TensorFlow (as here) DeepSinse uses its feature-scored ROI fallback,
-    SPINN tracking is the classical linker and DL-MSS uses rule-based segmentation (see Methods).</div>
+    SPINN tracking is the classical linker and DL-MSS uses the classical moment scaling spectrum of each whole track (see Methods).</div>
   <div class="two">
     <div class="panel"><h3>Run</h3>${methodsLine(r)}</div>
     <div class="panel"><h3>Against the ground truth</h3><dl class="kv">

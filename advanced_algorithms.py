@@ -1001,6 +1001,19 @@ class DLMSSClassifier:
         if not trajectories:
             return trajectories
 
+        # Without TensorFlow there is no learned segmentation: use the classical moment
+        # scaling spectrum of each whole track (documented in ptsuite/mss.py).
+        if not HAS_TF:
+            from ptsuite.mss import classify_trajectory as mss_classify
+            for traj in trajectories:
+                result = mss_classify(traj)
+                traj.update(result)
+                traj['tracklets'] = ([{'x': list(traj['x']), 'y': list(traj['y']),
+                                       'frames': list(traj.get('frames', range(len(traj['x']))))}]
+                                     if result['mss_features'] else [])
+                traj['dl_mss_analysis'] = True
+            return trajectories
+
         # Train segmentation model if not trained
         if not self.is_trained:
             logger.info("Training DL-MSS segmentation model...")
