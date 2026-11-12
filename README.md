@@ -9,19 +9,25 @@ The **Particle Tracking Suite** is an extensible application implementing cuttin
 This suite implements the latest research developments from 2024-2025:
 
 ### Detection Methods
-- **DeepSinse**: CNN-based detection achieving 94% F1 scores at low SNR
+- **DeepSinse**: CNN-based detection (the published method reports 94% F1 at low SNR\*)
 - **PPI (Particle Probability Image)**: Haar-like feature enhancement for challenging conditions  
-- **Classical Methods**: Optimized LOG, DoG, and wavelet-based detection
+- **Classical**: Gaussian smoothing and local-maximum detection (scikit-image `peak_local_max`)
 
 ### Tracking Algorithms
-- **DeepSPT**: Deep learning framework for automated temporal analysis (95% accuracy)
+- **DeepSPT**: Deep learning framework for automated temporal analysis (95% accuracy reported for the published method\*; the `deep_spt` option here currently runs the classical linker)
 - **SPINN**: Physics-informed neural networks using stochastic differential equations
-- **IMM Filters**: Interacting Multiple Model tracking with adaptive parameters
+- **Classical linking**: greedy nearest-neighbour assignment with gap memory (IMM filters are not implemented)
 
 ### Classification Techniques
 - **DL-MSS**: Deep Learning + Moment Scaling Spectrum analysis
-- **aTrack**: Probabilistic Bayesian classification (88-95% accuracy)
+- **aTrack**: Probabilistic Bayesian classification (88-95% accuracy reported for the published method\*)
 - **HMMs**: the `hmm` option is currently a placeholder that uses the rule-based classifier
+
+\* Performance figures in this section are those reported in the cited papers for the original methods
+(DeepSinse and aTrack are cited in `advanced_algorithms.py`; DeepSPT is not cited in the code). They were **not measured on this code**, whose implementations
+differ from the published ones and fall back to simpler methods without TensorFlow (see the web interface's
+Methods page). The benchmark suite (`testing_benchmarks.py`) and the web interface's ground-truth scores measure
+this code on simulated data.
 
 ### Motion Types Detected
 - **Brownian Motion**: Normal diffusion
