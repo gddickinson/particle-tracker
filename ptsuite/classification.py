@@ -187,10 +187,10 @@ class TrajectoryClassifier:
         positions = np.column_stack([x - centroid_x, y - centroid_y])
         if len(positions) > 2:
             cov_matrix = np.cov(positions.T)
-            eigenvals = np.linalg.eigvals(cov_matrix)
+            eigenvals = np.linalg.eigvalsh(cov_matrix)  # symmetric: real eigenvalues
             eigenvals = np.sort(eigenvals)[::-1]  # Sort descending
             if eigenvals[1] > 0:
-                asphericity = (eigenvals[0] - eigenvals[1]) / (eigenvals[0] + eigenvals[1])
+                asphericity = float((eigenvals[0] - eigenvals[1]) / (eigenvals[0] + eigenvals[1]))
             else:
                 asphericity = 1.0
         else:
