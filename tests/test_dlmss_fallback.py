@@ -46,3 +46,16 @@ def test_dlmss_fallback_result_is_serialisable(monkeypatch):
     from ptsuite.web.jsonify import jsonable
     _, out = _classes([_walk(1, 30)], monkeypatch)
     json.dumps(jsonable(out))
+
+
+def test_tracklet_mss_uses_displacement_moments():
+    # The TensorFlow path computed its 'MSS' from moments of summed step lengths
+    # (path length over a lag), which grows linearly with lag for any motion, so
+    # free diffusion got SMSS ~1 like directed motion. It now uses displacement
+    # moments |r(t+lag) - r(t)|^p via ptsuite.mss.moment_scaling_spectrum.
+    rng = np.random.default_rng(5)
+    c = advanced_algorithms.DLMSSClassifier()
+    free = [c.calculate_moment_scaling_spectrum(_walk(s, 200))['smss'] for s in range(20)]
+    assert abs(np.median(free) - 0.5) < 0.1
+    assert c.calculate_moment_scaling_spectrum(_directed(100, rng, v=3.0))['smss'] > 0.8
+    assert c.calculate_moment_scaling_spectrum(_walk(1, 6))['smss'] is None   # too short: ignored, not 'immobile'

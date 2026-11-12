@@ -920,75 +920,18 @@ class DLMSSClassifier:
 
     def calculate_moment_scaling_spectrum(self, trajectory: Dict) -> Dict:
         """
-        Calculate Moment Scaling Spectrum (MSS) features
+        Moment Scaling Spectrum (MSS) of one trajectory or tracklet.
 
-        Based on the MSS analysis described in the DL-MSS paper
+        Uses displacement moments |r(t + lag) - r(t)|^nu (nu = 0..6, lags up to N/3), the same
+        function as the classical fallback (ptsuite.mss.moment_scaling_spectrum). Tracklets shorter
+        than 10 points return smss None, so _classify_tracklets ignores them.
         """
-        x = np.array(trajectory['x'])
-        y = np.array(trajectory['y'])
-
-        if len(x) < 10:
-            return {'smss': 0.0, 'diffusion_coefficient': 0.0}
-
-        # Calculate displacements
-        dx = np.diff(x)
-        dy = np.diff(y)
-        displacements = np.sqrt(dx**2 + dy**2)
-
-        # Calculate moments for different time lags
-        moments = {}
-
-        for lag in range(1, min(len(displacements)//2, 10)):
-            lag_displacements = []
-
-            # Get displacements at this lag
-            for i in range(len(displacements) - lag + 1):
-                disp_sum = np.sum(displacements[i:i+lag])
-                lag_displacements.append(disp_sum)
-
-            if len(lag_displacements) < 3:
-                continue
-
-            # Calculate moments of different orders
-            for moment_order in range(2, self.max_moments + 1):
-                moment_key = f'M{moment_order}_tau{lag}'
-                moment_value = np.mean(np.power(lag_displacements, moment_order))
-                moments[moment_key] = moment_value
-
-        # Calculate SMSS (slope of moment scaling spectrum)
-        if len(moments) > 0:
-            # Simplified SMSS calculation
-            tau_values = []
-            moment_values = []
-
-            for lag in range(1, min(len(displacements)//2, 6)):
-                key = f'M2_tau{lag}'
-                if key in moments:
-                    tau_values.append(lag)
-                    moment_values.append(moments[key])
-
-            if len(tau_values) > 1:
-                # Linear regression to get slope
-                log_tau = np.log(tau_values)
-                log_moment = np.log(np.array(moment_values) + 1e-10)
-                smss = np.polyfit(log_tau, log_moment, 1)[0] / 2  # Divide by 2 for SMSS
-            else:
-                smss = 0.0
-        else:
-            smss = 0.0
-
-        # Estimate diffusion coefficient
-        if len(displacements) > 0:
-            msd = np.mean(displacements**2)
-            D = msd / (4 * 1.0)  # Assuming dt=1
-        else:
-            D = 0.0
-
-        return {
-            'smss': smss,
-            'diffusion_coefficient': D,
-            'moments': moments
-        }
+        from ptsuite.mss import MIN_POINTS, moment_scaling_spectrum
+        if len(trajectory['x']) < MIN_POINTS:
+            return {'smss': None, 'diffusion_coefficient': None}
+        m = moment_scaling_spectrum(trajectory['x'], trajectory['y'])
+        return {'smss': m['smss'], 'diffusion_coefficient': m['diffusion_coefficient'],
+                'gammas': m['gammas'], 'max_lag': m['max_lag']}
 
     def classify_trajectories(self, trajectories: List[Dict]) -> List[Dict]:
         """
