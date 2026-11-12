@@ -1,7 +1,7 @@
 // Classical particle detection, ported from ptsuite/detection.py (ParticleDetector._classical_detection) and the
 // scikit-image / SciPy calls it makes: filters.gaussian (img_as_float, mode 'nearest', truncate 4) and
 // feature.peak_local_max(min_distance=3, threshold_abs=threshold * max). Tested against the Python output in
-// detect_engine.test.mjs. Coordinates are pixel indices (x = column, y = row), as in the Python code.
+// engines.test.mjs. Coordinates are pixel indices (x = column, y = row), as in the Python code.
 
 // SciPy _gaussian_kernel1d(sigma, 0, radius) with radius = int(truncate * sigma + 0.5).
 export function gaussianKernel(sigma, truncate = 4.0) {

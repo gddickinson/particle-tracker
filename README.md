@@ -114,7 +114,8 @@ python run_web.py            # http://127.0.0.1:8121 (local only)
 On the static site, classical detection, classical linking, the rule-based classifier and the scores run
 in the browser as JavaScript ports (`ptsuite/web/static/*_engine.js`), checked by a node test against the
 Python output on the demo movie (`tests/fixtures/engine_cases.json`); the other methods were run by the
-Python code when the site was built. Results are in pixels and frames.
+Python code when the site was built. Positions are in pixels; diffusion coefficients, speeds and lengths are in
+µm and s using the pixel size and frame interval (read from OME-TIFF / ImageJ / ND2 metadata when present).
 
 | Home | Track |
 |---|---|

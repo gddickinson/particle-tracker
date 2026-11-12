@@ -1,6 +1,6 @@
 // Detection and tracking scores against ground truth, ported from ptsuite/metrics.py (PerformanceMetrics
 // .detection_metrics with a 3 px match radius and .tracking_metrics with 5 px) plus the per-movie sums of
-// ptsuite/web/demo.py (detection_scores). Tested in metrics_engine.test.mjs.
+// ptsuite/web/demo.py (detection_scores). Tested in engines.test.mjs.
 
 export function detectionMetrics(det, gt, thr = 3.0) {
   if (!gt.length) return { precision: 0, recall: 0, f1: 0, n_true: 0, n_detected: 0 };

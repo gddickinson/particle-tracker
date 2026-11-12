@@ -1,6 +1,6 @@
 // Classical particle linking, ported from ptsuite/tracking.py (ParticleTracker._classical_tracking,
 // _calculate_cost_matrix, _hungarian_assignment, which is a greedy lowest-cost-first assignment).
-// Tested against the Python output in link_engine.test.mjs. Units: pixels and frames.
+// Tested against the Python output in engines.test.mjs. Units: pixels and frames.
 
 function newTrack(id, p, frame) {
   return { track_id: id, x: [p.x], y: [p.y], frames: [frame], intensities: [p.intensity],

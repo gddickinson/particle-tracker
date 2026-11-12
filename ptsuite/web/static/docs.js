@@ -57,7 +57,7 @@ route('methods', async () => {
     <div class="card"><b>hmm</b><span>Currently the rule-based classifier (the code notes it as a placeholder).</span></div>
   </div>
   <h2>Analysis</h2><p>AnalysisEngine summarises the classified tracks: track counts and lengths, intensities, diffusion
-    coefficients (D = mean step² / 4, in px²/frame), MSD slopes, motion-state counts and confidences, physics parameters
+    coefficients (D = mean step² / 4 per frame, converted to µm²/s with the pixel size and frame interval), MSD slopes, motion-state counts and confidences, physics parameters
     from SPINN/aTrack, data-quality bins and spatial extent.</p>`;
 });
 

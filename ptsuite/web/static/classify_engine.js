@@ -1,6 +1,6 @@
 // Rule-based motion classification, ported from ptsuite/classification.py
 // (TrajectoryClassifier._enhanced_classical_classification, _extract_enhanced_trajectory_features,
-// _classify_by_enhanced_rules). Tested against the Python output in classify_engine.test.mjs.
+// _classify_by_enhanced_rules). Tested against the Python output in engines.test.mjs.
 // Units: pixels and frames (MSD in px^2 per lag in frames).
 
 const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN);

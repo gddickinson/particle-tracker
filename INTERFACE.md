@@ -22,8 +22,12 @@
 | `pipeline.py` | `Components`, `detect_all`, `run_pipeline` (detect, track, classify, analyse) |
 | `synthetic.py` | `SyntheticDataGenerator` (movies with ground truth) |
 | `metrics.py` | `PerformanceMetrics` (detection / tracking / classification scores) |
+| `units.py` | `Units` (um per pixel, s per frame): conversions and the `units` block of every report |
+| `scale_metadata.py` | pixel size / frame interval from OME-TIFF, ImageJ TIFF, ND2 metadata |
+| `mss.py` | classical moment scaling spectrum; DL-MSS fallback without TensorFlow |
 
-Units: pixels and frames. Coordinates are pixel indices, x = column, y = row (pixel-centre convention).
+Units: positions, detections, tracks and classifier features in pixels and frames (x = column, y = row, pixel-centre
+convention); AnalysisEngine reports derived quantities in um and s via `units.py`.
 
 ## `ptsuite/web/`: web interface
 | File | Contents |
@@ -37,7 +41,7 @@ Units: pixels and frames. Coordinates are pixel indices, x = column, y = row (pi
 ## Scripts and tests
 - `run_web.py`: web app on 127.0.0.1:8121
 - `scripts/build_static.py` (static site), `scripts/screenshots.py` (smoke test, README images), `scripts/make_demo.py` (writes `demo/movie.u16`), `scripts/make_engine_fixture.py` (writes `tests/fixtures/engine_cases.json`)
-- `tests/`: `test_optional_deps`, `test_detection`, `test_tracking`, `test_classification`, `test_pipeline`, `test_benchmarks` (runs `testing_benchmarks.UnitTests`), `test_web`, `test_web_demo` (movie + fixture current)
+- `tests/`: `test_optional_deps`, `test_detection`, `test_tracking`, `test_classification`, `test_dlmss_fallback`, `test_units`, `test_analysis`, `test_pipeline`, `test_benchmarks` (runs `testing_benchmarks.UnitTests`), `test_web`, `test_web_demo` (movie + fixture current)
 
 ## How modules connect
 GUI `MainWindow` -> `ProcessingThread` -> `ptsuite.pipeline.run_pipeline` -> `ParticleDetector` / `ParticleTracker` / `TrajectoryClassifier` (-> `advanced_algorithms` when importable) -> `AnalysisEngine`. The web app calls the same functions through `ptsuite/web/demo.py` and `runner.py`; the browser ports mirror `detection._classical_detection`, `tracking._classical_tracking`, the classical classifier and `metrics`.
