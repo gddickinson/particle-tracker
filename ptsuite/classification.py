@@ -72,6 +72,8 @@ class TrajectoryClassifier:
                 result = self.atrack_classifier.classify_trajectory(traj)
                 enhanced_traj = traj.copy()
                 enhanced_traj.update(result)
+                # aTrack reports 'confidence'; the analysis reads 'classification_confidence'
+                enhanced_traj['classification_confidence'] = result.get('confidence', 0.0)
                 classified_trajectories.append(enhanced_traj)
             except Exception as e:
                 logger.warning(f"aTrack classification failed for trajectory: {e}")
