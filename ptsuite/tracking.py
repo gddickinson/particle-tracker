@@ -86,34 +86,45 @@ class ParticleTracker:
         """DeepSPT-inspired tracking algorithm"""
         return self._classical_tracking(particle_frames)  # Use enhanced classical for now
 
+    @staticmethod
+    def _new_track(track_id: int, particle: Dict, frame_idx: int) -> Dict:
+        return {
+            'track_id': track_id,
+            'x': [particle['x']],
+            'y': [particle['y']],
+            'frames': [frame_idx],
+            'intensities': [particle['intensity']],
+            'masses': [particle.get('mass', 0)],
+            'confidences': [particle.get('confidence', 0.8)],
+            'last_seen': frame_idx
+        }
+
     def _classical_tracking(self, particle_frames: List[List[Dict]]) -> List[Dict]:
-        """Enhanced classical tracking with memory and adaptive features"""
+        """Enhanced classical tracking with memory and adaptive features.
+
+        Greedy lowest-cost assignment frame to frame (cost = distance, up to
+        max_displacement, weighted by relative intensity change). A track that
+        is not seen for more than `memory` frames is closed; closed tracks are
+        returned together with those still open at the end (length >= 2),
+        ordered by track_id.
+        """
         if len(particle_frames) < 2:
             return []
 
-        trajectories = []
         next_track_id = 0
+        finished_tracks = []
 
         # Initialize tracks from first frame
         active_tracks = {}
         for particle in particle_frames[0]:
-            track = {
-                'track_id': next_track_id,
-                'x': [particle['x']],
-                'y': [particle['y']],
-                'frames': [0],
-                'intensities': [particle['intensity']],
-                'masses': [particle.get('mass', 0)],
-                'confidences': [particle.get('confidence', 0.8)],
-                'last_seen': 0
-            }
-            active_tracks[next_track_id] = track
+            active_tracks[next_track_id] = self._new_track(next_track_id, particle, 0)
             next_track_id += 1
 
         # Track through subsequent frames
         for frame_idx in range(1, len(particle_frames)):
             frame_particles = particle_frames[frame_idx]
             new_tracks = {}
+            used_particles = set()
 
             if frame_particles and active_tracks:
                 # Calculate cost matrix for assignment
@@ -126,7 +137,6 @@ class ParticleTracker:
 
                 # Update tracks
                 track_ids = list(active_tracks.keys())
-                used_particles = set()
 
                 for track_idx, particle_idx in assignments:
                     if track_idx < len(track_ids) and particle_idx < len(frame_particles):
@@ -145,33 +155,28 @@ class ParticleTracker:
                         new_tracks[track_id] = track
                         used_particles.add(particle_idx)
 
-                # Create new tracks for unassigned particles
-                for i, particle in enumerate(frame_particles):
-                    if i not in used_particles:
-                        track = {
-                            'track_id': next_track_id,
-                            'x': [particle['x']],
-                            'y': [particle['y']],
-                            'frames': [frame_idx],
-                            'intensities': [particle['intensity']],
-                            'masses': [particle.get('mass', 0)],
-                            'confidences': [particle.get('confidence', 0.8)],
-                            'last_seen': frame_idx
-                        }
-                        new_tracks[next_track_id] = track
-                        next_track_id += 1
+            # Create new tracks for unassigned particles
+            for i, particle in enumerate(frame_particles):
+                if i not in used_particles:
+                    new_tracks[next_track_id] = self._new_track(next_track_id, particle, frame_idx)
+                    next_track_id += 1
 
-                # Keep tracks in memory
-                for track_id, track in active_tracks.items():
-                    if track_id not in new_tracks and \
-                       frame_idx - track['last_seen'] <= self.tracking_params['memory']:
-                        new_tracks[track_id] = track
+            # Keep unmatched tracks within memory; close the others
+            for track_id, track in active_tracks.items():
+                if track_id in new_tracks:
+                    continue
+                if frame_idx - track['last_seen'] <= self.tracking_params['memory']:
+                    new_tracks[track_id] = track
+                else:
+                    finished_tracks.append(track)
 
-                active_tracks = new_tracks
+            active_tracks = new_tracks
 
         # Convert to final trajectory format
         final_trajectories = []
-        for track in active_tracks.values():
+        all_tracks = sorted(finished_tracks + list(active_tracks.values()),
+                            key=lambda t: t['track_id'])
+        for track in all_tracks:
             if len(track['x']) >= 2:  # Minimum track length
                 trajectory = {
                     'track_id': track['track_id'],
