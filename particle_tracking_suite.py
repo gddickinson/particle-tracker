@@ -48,6 +48,7 @@ from ptsuite.tracking import ParticleTracker
 from ptsuite.classification import TrajectoryClassifier
 from ptsuite.analysis import AnalysisEngine
 from ptsuite.image_io import ImageLoader
+from ptsuite.pipeline import Components, run_pipeline
 
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                            QHBoxLayout, QGridLayout, QTabWidget, QTextEdit,
@@ -64,7 +65,7 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 class ProcessingThread(QThread):
-    """Enhanced background processing thread with research integration"""
+    """Background processing thread: runs ptsuite.pipeline.run_pipeline off the GUI thread"""
     progress_updated = pyqtSignal(int)
     status_updated = pyqtSignal(str)
     results_ready = pyqtSignal(dict)
@@ -75,118 +76,20 @@ class ProcessingThread(QThread):
         self.images = images
         self.parameters = parameters
 
-        # Initialize components with research integration
-        self.detector = ParticleDetector()
-        self.tracker = ParticleTracker()
-        self.classifier = TrajectoryClassifier()
-        self.analyzer = AnalysisEngine()
-
-        # Configure methods based on parameters
-        self._configure_methods()
-
-    def _configure_methods(self):
-        """Configure methods based on parameters"""
-        detection_params = self.parameters.get('detection', {})
-        tracking_params = self.parameters.get('tracking', {})
-        classification_params = self.parameters.get('classification', {})
-
-        # Set methods
-        self.detector.set_method(detection_params.get('method', 'deepsinse'))
-        self.tracker.set_method(tracking_params.get('method', 'spinn'))
-        self.classifier.set_method(classification_params.get('method', 'dl_mss'))
-
-        # Update parameters
-        self.detector.update_parameters(detection_params)
-        self.tracker.update_parameters(tracking_params)
+        # Detector, tracker, classifier and analyser configured from the parameters
+        self.components = Components(parameters)
+        self.detector = self.components.detector
+        self.tracker = self.components.tracker
+        self.classifier = self.components.classifier
+        self.analyzer = self.components.analyzer
 
     def run(self):
         """Enhanced processing pipeline with research integration"""
         try:
-            self.status_updated.emit("Initializing research-grade processing...")
-            self.progress_updated.emit(0)
-
-            # Step 1: Enhanced Particle Detection
-            self.status_updated.emit("Detecting particles with advanced algorithms...")
-            all_particles = []
-
-            for i, image in enumerate(self.images):
-                try:
-                    particles = self.detector.detect_particles(
-                        image,
-                        **self.parameters.get('detection', {})
-                    )
-                    for particle in particles:
-                        particle['frame'] = i
-                    all_particles.append(particles)
-
-                    progress = int((i + 1) / len(self.images) * 25)
-                    self.progress_updated.emit(progress)
-
-                except Exception as e:
-                    logger.warning(f"Detection failed for frame {i}: {e}")
-                    all_particles.append([])
-
-            total_detected = sum(len(particles) for particles in all_particles)
-            logger.info(f"Detected {total_detected} particles across {len(self.images)} frames")
-
-            # Step 2: Enhanced Particle Tracking
-            self.status_updated.emit("Tracking particles with advanced algorithms...")
-            try:
-                trajectories = self.tracker.track_particles(all_particles)
-                logger.info(f"Generated {len(trajectories)} trajectories")
-            except Exception as e:
-                logger.error(f"Tracking failed: {e}")
-                trajectories = []
-
-            self.progress_updated.emit(50)
-
-            # Step 3: Enhanced Trajectory Classification
-            self.status_updated.emit("Classifying trajectories with research methods...")
-            try:
-                classified_trajectories = self.classifier.classify_trajectories(trajectories)
-                logger.info(f"Classified {len(classified_trajectories)} trajectories")
-            except Exception as e:
-                logger.error(f"Classification failed: {e}")
-                classified_trajectories = trajectories
-
-            self.progress_updated.emit(75)
-
-            # Step 4: Enhanced Analysis
-            self.status_updated.emit("Performing comprehensive analysis...")
-            try:
-                analysis_results = self.analyzer.analyze_trajectories(classified_trajectories)
-
-                # Add population analysis
-                population_analysis = self.classifier.get_population_analysis(classified_trajectories)
-                if 'population_analysis' in population_analysis:
-                    analysis_results['population_detailed'] = population_analysis['population_analysis']
-
-            except Exception as e:
-                logger.error(f"Analysis failed: {e}")
-                analysis_results = {}
-
-            self.progress_updated.emit(90)
-
-            # Compile comprehensive results
-            results = {
-                'particles': all_particles,
-                'trajectories': classified_trajectories,
-                'analysis': analysis_results,
-                'parameters': self.parameters,
-                'methods_used': {
-                    'detection': self.detector.method,
-                    'tracking': self.tracker.method,
-                    'classification': self.classifier.method
-                },
-                'research_methods_available': HAS_ADVANCED_ALGORITHMS,
-                'timestamp': datetime.now().isoformat(),
-                'version': '2.0.0_integrated'
-            }
-
-            self.progress_updated.emit(100)
-            self.status_updated.emit("Advanced processing complete!")
+            results = run_pipeline(self.images, self.parameters, self.components,
+                                   progress=self.progress_updated.emit,
+                                   status=self.status_updated.emit)
             self.results_ready.emit(results)
-
         except Exception as e:
             error_msg = f"Advanced processing failed: {str(e)}\n{traceback.format_exc()}"
             logger.error(error_msg)
