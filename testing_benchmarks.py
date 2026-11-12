@@ -25,13 +25,15 @@ warnings.filterwarnings('ignore')
 
 # Import our modules
 try:
-    from particle_tracking_suite import (
-        ParticleDetector, ParticleTracker, TrajectoryClassifier, 
-        AnalysisEngine, ImageLoader
-    )
+    # Qt-free engine (the same classes particle_tracking_suite re-exports)
+    from ptsuite.detection import ParticleDetector
+    from ptsuite.tracking import ParticleTracker
+    from ptsuite.classification import TrajectoryClassifier
+    from ptsuite.analysis import AnalysisEngine
+    from ptsuite.image_io import ImageLoader
     from advanced_algorithms import (
-        DeepSinseDetector, SPINNTracker, DLMSSClassifier, 
-        ATrackClassifier, AdvancedHMM
+        DeepSinseDetector, SPINNTracker, DLMSSClassifier,
+        ATrackClassifier
     )
     HAS_MODULES = True
 except ImportError:
