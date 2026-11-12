@@ -21,6 +21,10 @@ References:
     eLife 13:RP99347 (2024). DOI: 10.7554/eLife.99347
 """
 
+# Postponed annotations: the `tf.keras.Model` hints must not be evaluated when
+# TensorFlow (optional) is missing, or the whole module fails to import.
+from __future__ import annotations
+
 import numpy as np
 import scipy
 from scipy import ndimage, optimize, signal, stats, spatial
