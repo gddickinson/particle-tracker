@@ -7,6 +7,8 @@ from typing import Dict, List
 
 import numpy as np
 
+from .confinement import CONFINEMENT_LEVEL_THRESHOLD, confinement_level
+
 from .optional import (HAS_ADVANCED_ALGORITHMS, ATrackClassifier,
                        DLMSSClassifier, StandardScaler)
 
@@ -206,6 +208,7 @@ class TrajectoryClassifier:
             'msd_intercept': msd_intercept,
             'msd_slope_early': msd_slope_early,
             'msd_slope_late': msd_slope_late,
+            'confinement_level': confinement_level(trajectory['frames'], x, y),
             'displacement_mean': displacement_mean,
             'displacement_std': displacement_std,
             'displacement_cv': displacement_cv,
@@ -259,9 +262,13 @@ class TrajectoryClassifier:
         if msd_slope < 0.6 and msd_slope_late > 0.15 and msd_slope_early - msd_slope_late < 0.3:
             return 'anomalous'
 
-        # Confined motion: low MSD slope, low confinement ratio, or high asphericity with short tracks
-        if msd_slope < 0.7 or confinement_ratio < 0.2 or \
-           (asphericity > 0.6 and confinement_ratio < 0.4):
+        # Confined motion (length-independent criteria; straightness, used before, is below 0.2
+        # for most free Brownian tracks of 40+ points):
+        #  - Saxton/Simson confinement level above 3.16 (ptsuite/confinement.py), or
+        #  - an MSD plateau: late-lag slope below 0.4 and more than 0.4 below the early-lag slope, or
+        #  - a flat MSD (overall slope below 0.3) that the subdiffusion rule above did not claim.
+        if features.get('confinement_level', np.nan) > CONFINEMENT_LEVEL_THRESHOLD or \
+           (msd_slope_late < 0.4 and msd_slope_early - msd_slope_late > 0.4) or msd_slope < 0.3:
             return 'confined'
 
         # Anomalous superdiffusion: high MSD slope without strong directionality

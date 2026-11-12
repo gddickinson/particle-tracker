@@ -32,6 +32,39 @@ export function loglogSlope(msd, first, last) {
   return lx.length < 3 ? NaN : polyfit1(lx, ly)[0];
 }
 
+// Saxton/Simson confinement level, ported from ptsuite/confinement.py (frame_msd, initial_slope_D, confinement_level).
+export function frameMsd(frames, x, y, maxLag) {
+  const order = frames.map((f, i) => [Math.round(f), i]).sort((a, b) => a[0] - b[0]);
+  if (!order.length) return [[], []];
+  const f0 = order[0][0], span = order[order.length - 1][0] - f0;
+  const X = new Float64Array(span + 1).fill(NaN), Y = new Float64Array(span + 1).fill(NaN);
+  for (let k = order.length - 1; k >= 0; k--) { const [f, i] = order[k]; X[f - f0] = x[i]; Y[f - f0] = y[i]; }
+  const lags = [], msds = [];
+  for (let lag = 1; lag <= Math.min(maxLag, span); lag++) {
+    let s = 0, n = 0;
+    for (let i = 0; i + lag <= span; i++) {
+      const d = (X[i + lag] - X[i]) ** 2 + (Y[i + lag] - Y[i]) ** 2;
+      if (!Number.isNaN(d)) { s += d; n++; }
+    }
+    if (n) { lags.push(lag); msds.push(s / n); }
+  }
+  return [lags, msds];
+}
+
+export function confinementLevel(frames, x, y, fitLags = 4) {
+  const order = frames.map((f, i) => [Math.round(f), i]).sort((a, b) => a[0] - b[0]);
+  if (order.length < 2) return NaN;
+  const fs = order.map(o => o[0]), xs = order.map(o => x[o[1]]), ys = order.map(o => y[o[1]]);
+  const [lags, msds] = frameMsd(fs, xs, ys, fitLags);
+  if (msds.length < 3) return NaN;
+  const D = polyfit1(lags, msds)[0] / 4;
+  const t = fs[fs.length - 1] - fs[0];
+  let r2 = 0;
+  for (let i = 0; i < xs.length; i++) r2 = Math.max(r2, (xs[i] - xs[0]) ** 2 + (ys[i] - ys[0]) ** 2);
+  if (!Number.isFinite(D) || r2 === 0) return NaN;
+  return 2.5117 * D * t / r2 - 0.2048;
+}
+
 export function trajectoryFeatures(t) {
   const x = t.x, y = t.y, n = x.length;
   if (n < 3) return { confidence: 0.0 };
@@ -76,6 +109,7 @@ export function trajectoryFeatures(t) {
   }
   return {
     msd_slope: msdSlope, msd_intercept: msdIntercept, msd_slope_early: slopeEarly, msd_slope_late: slopeLate,
+    confinement_level: confinementLevel(t.frames, x, y),
     displacement_mean: dMean, displacement_std: dStd, displacement_cv: dStd / (dMean + 1e-6),
     velocity_mean: vMean, velocity_std: vStd, velocity_autocorr: vAc,
     confinement_ratio: conf, gyration_radius: rg, track_length: n, straightness: conf, efficiency: conf,
@@ -87,11 +121,12 @@ export function trajectoryFeatures(t) {
 
 export function classifyByRules(f) {
   const s = f.msd_slope ?? 1.0, c = f.confinement_ratio ?? 0.5, dp = f.directional_persistence ?? 0.5;
-  const va = f.velocity_autocorr ?? 0.0, as = f.asphericity ?? 0.0, cv = f.displacement_cv ?? 1.0;
+  const va = f.velocity_autocorr ?? 0.0, cv = f.displacement_cv ?? 1.0;
   const se = f.msd_slope_early ?? NaN, sl = f.msd_slope_late ?? NaN;
   if ((s > 1.2 && dp > 0.6) || (va > 0.3 && dp > 0.4)) return 'directed';
   if (s < 0.6 && sl > 0.15 && se - sl < 0.3) return 'anomalous';     // subdiffusion: MSD keeps rising
-  if (s < 0.7 || c < 0.2 || (as > 0.6 && c < 0.4)) return 'confined';
+  const cl = f.confinement_level ?? NaN;   // Saxton/Simson level, MSD plateau, or flat MSD
+  if (cl > 3.16 || (sl < 0.4 && se - sl > 0.4) || s < 0.3) return 'confined';
   if (s > 1.4 && dp < 0.4) return 'anomalous';
   if (s >= 0.8 && s <= 1.2 && c >= 0.3 && c <= 0.7) return 'brownian';
   if (cv > 2.0) return 'mixed';

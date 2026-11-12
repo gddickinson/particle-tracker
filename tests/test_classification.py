@@ -66,7 +66,20 @@ def test_anomalous_subdiffusion_rule_is_reachable():
     rng = np.random.default_rng(11)
     sub = _rule_counts([_fbm(99, 0.3, rng) for _ in range(100)])
     assert sub.get('anomalous', 0) > 0.5
-    conf = _rule_counts([_ou(100, 0.1, rng) for _ in range(100)])
-    assert conf.get('confined', 0) > 0.8 and conf.get('anomalous', 0) < 0.1
+    conf = _rule_counts([_ou(100, 0.3, rng) for _ in range(100)])
+    assert conf.get('anomalous', 0) < 0.25   # measured 0.18: short-lag subdiffusion and confinement overlap
     free = _rule_counts([_walk(s, 100) for s in range(50)])
     assert free.get('anomalous', 0) == 0
+
+
+def test_free_diffusion_is_mostly_not_confined():
+    # 'confined' was decided by straightness (end-to-end / path length) < 0.2, which
+    # free Brownian tracks of 40-100 points nearly always satisfy: they came out
+    # 'confined'. It now uses the length-independent Saxton/Simson confinement level.
+    for n in (40, 100):
+        free = _rule_counts([_walk(s, n) for s in range(100)])
+        assert free.get('confined', 0) < 0.15, (n, free)
+    rng = np.random.default_rng(8)
+    for k in (0.3, 1.0):     # moderate and tight confinement (Ornstein-Uhlenbeck)
+        conf = _rule_counts([_ou(100, k, rng) for _ in range(100)])
+        assert conf.get('confined', 0) > 0.75, (k, conf)

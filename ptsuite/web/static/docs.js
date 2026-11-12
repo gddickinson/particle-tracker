@@ -44,8 +44,8 @@ route('methods', async () => {
       slope (log–log fit over lags 1–14), straightness, velocity autocorrelation, asphericity and displacement variability,
       then rules: <i>directed</i> (slope &gt; 1.2 and straightness &gt; 0.6, or autocorrelation &gt; 0.3 and straightness
       &gt; 0.4), <i>anomalous</i> subdiffusion (slope &lt; 0.6 while the MSD keeps rising: slope over lags 7–14 above 0.15
-      and at most 0.3 below the slope over lags 1–4), <i>confined</i> (slope &lt; 0.7, straightness &lt; 0.2, or asphericity
-      &gt; 0.6 with straightness &lt; 0.4), <i>anomalous</i> superdiffusion (slope &gt; 1.4 with straightness &lt; 0.4),
+      and at most 0.3 below the slope over lags 1–4), <i>confined</i> (Saxton/Simson confinement level &gt; 3.16, an MSD
+      plateau — late-lag slope &lt; 0.4 and more than 0.4 below the early-lag slope — or an MSD slope &lt; 0.3), <i>anomalous</i> superdiffusion (slope &gt; 1.4 with straightness &lt; 0.4),
       <i>brownian</i> otherwise (or <i>mixed</i> for very variable steps).</span></div>
     <div class="card"><b>dl_mss</b><span>With TensorFlow: a neural network splits each track into tracklets and a moment
       scaling spectrum slope (SMSS) per tracklet gives <i>immobile</i> / <i>confined</i> / <i>brownian</i> /
