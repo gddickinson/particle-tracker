@@ -56,4 +56,14 @@ for (const c of fx.link) {
   }
   n++;
 }
-console.log(`engines: ${n} cases ok (${fx.detect.length} detection, ${fx.link.length} linking + classification)`);
+{
+  const cls = classifyClassical(fx.classify.tracks);
+  cls.forEach((r, i) => {
+    const py = fx.classify.classes[i];
+    assert.equal(r.motion_type, py.motion_type, `simulated track ${i}`);
+    for (const key of Object.keys(py.features)) close(r.features[key], py.features[key], `feature ${key} simulated ${i}`, 1e-6);
+  });
+  assert.ok(cls.some(r => r.motion_type === 'anomalous'), 'subdiffusion case reaches the anomalous rule');
+  n++;
+}
+console.log(`engines: ${n} cases ok (${fx.detect.length} detection, ${fx.link.length} linking + classification, 1 simulated-motion classification)`);

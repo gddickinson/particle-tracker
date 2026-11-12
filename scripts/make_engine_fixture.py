@@ -53,6 +53,15 @@ def build():
                               "tracks": [{k: t[k] for k in ("track_id", "frames", "x", "y")} for t in trajs],
                               "classes": classes["tracks"],
                               "tracking_scores": PerformanceMetrics.tracking_metrics(trajs, gt) if n is None else None})
+    # Rule-based classifier on simulated subdiffusion, confinement and free diffusion (tests/test_classification.py)
+    sys.path.insert(0, str(ROOT / "tests"))
+    import numpy as np
+    from test_classification import _fbm, _ou, _walk
+    rng = np.random.default_rng(3)
+    tracks = [_fbm(59, 0.3, rng) for _ in range(6)] + [_ou(60, 0.1, rng) for _ in range(4)] + [_walk(s, 60) for s in range(4)]
+    for i, t in enumerate(tracks):
+        t["track_id"] = i
+    cases["classify"] = {"tracks": tracks, "classes": D.classify("classical", tracks)["tracks"]}
     return jsonable(cases)
 
 

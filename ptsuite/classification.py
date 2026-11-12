@@ -134,6 +134,11 @@ class TrajectoryClassifier:
             msd_slope = 1.0
             msd_intercept = 0.0
 
+        # Early (lags 1-4) and late (lags 7-14) MSD slopes: a plateau (confinement)
+        # makes the late slope much smaller than the early one; subdiffusion keeps it.
+        msd_slope_early = self._loglog_slope(msd_values, 1, 4)
+        msd_slope_late = self._loglog_slope(msd_values, 7, 14)
+
         # Angular analysis
         angles = np.arctan2(dy, dx)
         angle_changes = np.diff(angles)
@@ -199,6 +204,8 @@ class TrajectoryClassifier:
         features = {
             'msd_slope': msd_slope,
             'msd_intercept': msd_intercept,
+            'msd_slope_early': msd_slope_early,
+            'msd_slope_late': msd_slope_late,
             'displacement_mean': displacement_mean,
             'displacement_std': displacement_std,
             'displacement_cv': displacement_cv,
@@ -219,6 +226,15 @@ class TrajectoryClassifier:
 
         return features
 
+    @staticmethod
+    def _loglog_slope(msd_values: List[float], first_lag: int, last_lag: int) -> float:
+        """Slope of log(MSD) against log(lag) over lags first_lag..last_lag (NaN if fewer than 3 lags)."""
+        lags = np.arange(1, len(msd_values) + 1)
+        sel = (lags >= first_lag) & (lags <= last_lag)
+        if sel.sum() < 3:
+            return float('nan')
+        return float(np.polyfit(np.log(lags[sel]), np.log(np.array(msd_values)[sel] + 1e-10), 1)[0])
+
     def _classify_by_enhanced_rules(self, features: Dict) -> str:
         """Enhanced rule-based motion classification using research insights"""
         msd_slope = features.get('msd_slope', 1.0)
@@ -235,14 +251,18 @@ class TrajectoryClassifier:
            (velocity_autocorr > 0.3 and directional_persistence > 0.4):
             return 'directed'
 
+        # Anomalous subdiffusion: very low MSD slope, but the MSD keeps rising (no plateau):
+        # late-lag slope above 0.15 and not much below the early-lag slope. Checked before
+        # confinement, whose rule would otherwise catch every slope < 0.7.
+        msd_slope_early = features.get('msd_slope_early', np.nan)
+        msd_slope_late = features.get('msd_slope_late', np.nan)
+        if msd_slope < 0.6 and msd_slope_late > 0.15 and msd_slope_early - msd_slope_late < 0.3:
+            return 'anomalous'
+
         # Confined motion: low MSD slope, low confinement ratio, or high asphericity with short tracks
         if msd_slope < 0.7 or confinement_ratio < 0.2 or \
            (asphericity > 0.6 and confinement_ratio < 0.4):
             return 'confined'
-
-        # Anomalous subdiffusion: very low MSD slope with normal confinement
-        if msd_slope < 0.6 and confinement_ratio > 0.2:
-            return 'anomalous'
 
         # Anomalous superdiffusion: high MSD slope without strong directionality
         if msd_slope > 1.4 and directional_persistence < 0.4:

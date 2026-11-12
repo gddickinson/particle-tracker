@@ -25,6 +25,13 @@ export function corrcoef(a, b) {
   return Number.isNaN(r) ? NaN : Math.max(-1, Math.min(1, r));
 }
 
+// Slope of log(MSD) vs log(lag) over lags first..last (NaN with fewer than 3 lags); msd[i] is lag i + 1.
+export function loglogSlope(msd, first, last) {
+  const lx = [], ly = [];
+  msd.forEach((v, i) => { if (i + 1 >= first && i + 1 <= last) { lx.push(Math.log(i + 1)); ly.push(Math.log(v + 1e-10)); } });
+  return lx.length < 3 ? NaN : polyfit1(lx, ly)[0];
+}
+
 export function trajectoryFeatures(t) {
   const x = t.x, y = t.y, n = x.length;
   if (n < 3) return { confidence: 0.0 };
@@ -40,6 +47,7 @@ export function trajectoryFeatures(t) {
   if (msd.length > 2) {
     [msdSlope, msdIntercept] = polyfit1(msd.map((_, i) => Math.log(i + 1)), msd.map(v => Math.log(v + 1e-10)));
   }
+  const slopeEarly = loglogSlope(msd, 1, 4), slopeLate = loglogSlope(msd, 7, 14);
   const angles = dx.map((v, i) => Math.atan2(dy[i], v));
   const changes = [];
   for (let i = 1; i < angles.length; i++) changes.push(pmod(angles[i] - angles[i - 1] + Math.PI, 2 * Math.PI) - Math.PI);
@@ -67,7 +75,7 @@ export function trajectoryFeatures(t) {
     asph = e1 > 0 ? (e0 - e1) / (e0 + e1) : 1.0;
   }
   return {
-    msd_slope: msdSlope, msd_intercept: msdIntercept,
+    msd_slope: msdSlope, msd_intercept: msdIntercept, msd_slope_early: slopeEarly, msd_slope_late: slopeLate,
     displacement_mean: dMean, displacement_std: dStd, displacement_cv: dStd / (dMean + 1e-6),
     velocity_mean: vMean, velocity_std: vStd, velocity_autocorr: vAc,
     confinement_ratio: conf, gyration_radius: rg, track_length: n, straightness: conf, efficiency: conf,
@@ -80,9 +88,10 @@ export function trajectoryFeatures(t) {
 export function classifyByRules(f) {
   const s = f.msd_slope ?? 1.0, c = f.confinement_ratio ?? 0.5, dp = f.directional_persistence ?? 0.5;
   const va = f.velocity_autocorr ?? 0.0, as = f.asphericity ?? 0.0, cv = f.displacement_cv ?? 1.0;
+  const se = f.msd_slope_early ?? NaN, sl = f.msd_slope_late ?? NaN;
   if ((s > 1.2 && dp > 0.6) || (va > 0.3 && dp > 0.4)) return 'directed';
+  if (s < 0.6 && sl > 0.15 && se - sl < 0.3) return 'anomalous';     // subdiffusion: MSD keeps rising
   if (s < 0.7 || c < 0.2 || (as > 0.6 && c < 0.4)) return 'confined';
-  if (s < 0.6 && c > 0.2) return 'anomalous';
   if (s > 1.4 && dp < 0.4) return 'anomalous';
   if (s >= 0.8 && s <= 1.2 && c >= 0.3 && c <= 0.7) return 'brownian';
   if (cv > 2.0) return 'mixed';

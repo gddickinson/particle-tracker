@@ -43,9 +43,10 @@ route('methods', async () => {
     <div class="card"><b>classical</b> <span class="badge js">also in your browser</span><span>For tracks of at least 10 points: MSD
       slope (log–log fit over lags 1–14), straightness, velocity autocorrelation, asphericity and displacement variability,
       then rules: <i>directed</i> (slope &gt; 1.2 and straightness &gt; 0.6, or autocorrelation &gt; 0.3 and straightness
-      &gt; 0.4), <i>confined</i> (slope &lt; 0.7, straightness &lt; 0.2, or asphericity &gt; 0.6 with straightness &lt; 0.4),
-      <i>anomalous</i> (slope &gt; 1.4 with straightness &lt; 0.4), <i>brownian</i> otherwise (or <i>mixed</i> for very
-      variable steps).</span></div>
+      &gt; 0.4), <i>anomalous</i> subdiffusion (slope &lt; 0.6 while the MSD keeps rising: slope over lags 7–14 above 0.15
+      and at most 0.3 below the slope over lags 1–4), <i>confined</i> (slope &lt; 0.7, straightness &lt; 0.2, or asphericity
+      &gt; 0.6 with straightness &lt; 0.4), <i>anomalous</i> superdiffusion (slope &gt; 1.4 with straightness &lt; 0.4),
+      <i>brownian</i> otherwise (or <i>mixed</i> for very variable steps).</span></div>
     <div class="card"><b>dl_mss</b><span>Splits each track into tracklets (a neural network with TensorFlow, otherwise change points in
       the smoothed step size), computes the slope of the moment scaling spectrum (SMSS) per tracklet and labels the track
       <i>immobile</i> (SMSS &lt; 0.2), <i>confined</i>/<i>brownian</i> (&lt; 0.8, by D) or <i>directed</i>. Tracklets
