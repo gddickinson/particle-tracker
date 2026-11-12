@@ -7,23 +7,29 @@ from typing import Dict, List
 
 import numpy as np
 
+from .units import Units
+
 
 class AnalysisEngine:
     """Enhanced analysis engine with research-grade capabilities"""
 
     def __init__(self):
         self.analysis_params = {
-            'time_resolution': 1.0,  # seconds
-            'pixel_size': 0.1,  # microns
+            # s per frame and um per pixel; None keeps frames / pixels (see ptsuite/units.py)
+            'time_resolution': None,
+            'pixel_size': None,
             'bootstrap_samples': 1000
         }
+        self.units = Units.from_params(self.analysis_params)
 
     def analyze_trajectories(self, trajectories: List[Dict]) -> Dict:
         """Perform comprehensive trajectory analysis with research enhancements"""
         if not trajectories:
             return {}
 
+        self.units = Units.from_params(self.analysis_params)
         analysis_results = {
+            'units': self.units.describe(),
             'summary': self._calculate_enhanced_summary_statistics(trajectories),
             'diffusion': self._analyze_enhanced_diffusion(trajectories),
             'motion_states': self._analyze_enhanced_motion_states(trajectories),
@@ -54,6 +60,8 @@ class AnalysisEngine:
             'total_tracks': len(trajectories),
             'total_localizations': total_particles,
             'mean_track_length': np.mean(track_lengths),
+            'mean_track_duration': self.units.time(np.mean([traj['frames'][-1] - traj['frames'][0]
+                                                            for traj in trajectories if traj.get('frames')] or [0])),
             'median_track_length': np.median(track_lengths),
             'track_length_std': np.std(track_lengths),
             'min_track_length': np.min(track_lengths),
@@ -79,13 +87,13 @@ class AnalysisEngine:
             if 'physics_parameters' in traj:
                 params = traj['physics_parameters']
                 if 'diffusion_coefficient' in params:
-                    diffusion_coefficients.append(params['diffusion_coefficient'])
+                    diffusion_coefficients.append(self.units.diffusion(params['diffusion_coefficient']))
                 if 'anomaly_exponent' in params:
                     anomaly_exponents.append(params['anomaly_exponent'])
             elif 'parameters' in traj:
                 params = traj['parameters']
                 if 'diffusion_coefficient' in params:
-                    diffusion_coefficients.append(params['diffusion_coefficient'])
+                    diffusion_coefficients.append(self.units.diffusion(params['diffusion_coefficient']))
 
             # Extract from classical analysis
             if 'features' in traj:
@@ -95,7 +103,8 @@ class AnalysisEngine:
 
                 # Estimate diffusion coefficient from displacement
                 if 'displacement_mean' in features and 'displacement_mean' not in diffusion_coefficients:
-                    D = features['displacement_mean']**2 / (4 * self.analysis_params['time_resolution'])
+                    # D = <step>^2 / 4 per frame, converted to um^2/s (ptsuite/units.py)
+                    D = self.units.diffusion(features['displacement_mean']**2 / 4)
                     diffusion_coefficients.append(D)
 
         return {
@@ -175,9 +184,9 @@ class AnalysisEngine:
             if 'physics_parameters' in traj:
                 params = traj['physics_parameters']
                 if 'diffusion_coefficient' in params:
-                    physics_data['diffusion_coefficients'].append(params['diffusion_coefficient'])
+                    physics_data['diffusion_coefficients'].append(self.units.diffusion(params['diffusion_coefficient']))
                 if 'drift_speed' in params:
-                    physics_data['drift_speeds'].append(params['drift_speed'])
+                    physics_data['drift_speeds'].append(self.units.speed(params['drift_speed']))
                 if 'anomaly_exponent' in params:
                     physics_data['anomaly_exponents'].append(params['anomaly_exponent'])
 
@@ -185,13 +194,13 @@ class AnalysisEngine:
             if 'parameters' in traj:
                 params = traj['parameters']
                 if 'diffusion_coefficient' in params:
-                    physics_data['diffusion_coefficients'].append(params['diffusion_coefficient'])
+                    physics_data['diffusion_coefficients'].append(self.units.diffusion(params['diffusion_coefficient']))
                 if 'velocity_magnitude' in params:
-                    physics_data['drift_speeds'].append(params['velocity_magnitude'])
+                    physics_data['drift_speeds'].append(self.units.speed(params['velocity_magnitude']))
                 if 'confinement_radius' in params:
-                    physics_data['confinement_radii'].append(params['confinement_radius'])
+                    physics_data['confinement_radii'].append(self.units.length(params['confinement_radius']))
                 if 'spring_constant' in params:
-                    physics_data['spring_constants'].append(params['spring_constant'])
+                    physics_data['spring_constants'].append(self.units.rate(params['spring_constant']))
 
         # Calculate statistics
         stats = {}
@@ -286,14 +295,16 @@ class AnalysisEngine:
         # Track center distribution
         center_distances = [np.sqrt((cx - center_x)**2 + (cy - center_y)**2) for cx, cy in track_centers]
 
+        L, A = self.units.length, self.units.area   # pixels -> um (when the pixel size is set)
+        extent_area = (np.max(all_x) - np.min(all_x)) * (np.max(all_y) - np.min(all_y))
         return {
-            'spatial_extent_x': np.max(all_x) - np.min(all_x),
-            'spatial_extent_y': np.max(all_y) - np.min(all_y),
-            'centroid_x': center_x,
-            'centroid_y': center_y,
-            'position_std_x': np.std(all_x),
-            'position_std_y': np.std(all_y),
-            'mean_track_center_distance': np.mean(center_distances),
-            'std_track_center_distance': np.std(center_distances),
-            'density': len(trajectories) / ((np.max(all_x) - np.min(all_x)) * (np.max(all_y) - np.min(all_y))) if len(set(all_x)) > 1 else 0
+            'spatial_extent_x': L(np.max(all_x) - np.min(all_x)),
+            'spatial_extent_y': L(np.max(all_y) - np.min(all_y)),
+            'centroid_x': L(center_x),
+            'centroid_y': L(center_y),
+            'position_std_x': L(np.std(all_x)),
+            'position_std_y': L(np.std(all_y)),
+            'mean_track_center_distance': L(np.mean(center_distances)),
+            'std_track_center_distance': L(np.std(center_distances)),
+            'density': len(trajectories) / A(extent_area) if len(set(all_x)) > 1 and extent_area > 0 else 0
         }

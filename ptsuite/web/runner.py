@@ -3,8 +3,10 @@
 The upload is written to a temporary file and read with ptsuite.image_io.ImageLoader
 (tifffile for TIFF/OME-TIFF stacks, nd2reader for .nd2, OpenCV for single images),
 then processed by ptsuite.pipeline.run_pipeline exactly as the desktop app does.
-Coordinates are pixel indices (x = column, y = row, pixel-centre convention);
-no pixel size is applied (the engine works in pixels and frames).
+Coordinates are pixel indices (x = column, y = row, pixel-centre convention).
+Derived quantities are in um and s using the 'analysis' pixel_size / time_resolution;
+with use_file_scale, a pixel size or frame interval found in the file's metadata
+(OME-TIFF, ImageJ TIFF, ND2) replaces the typed-in value, and the response says which was used.
 """
 import base64
 import json
@@ -81,12 +83,25 @@ def preview_png(images):
     return "data:image/png;base64," + base64.b64encode(buf.tobytes()).decode()
 
 
-def run_upload(name, data, params_text):
+def apply_file_scale(params, meta, use_file_scale):
+    """Use the file's pixel size / frame interval when asked and present; return what was found."""
+    found = {"pixel_size": meta.get("pixel_size"), "time_interval": meta.get("time_interval"),
+             "source": meta.get("scale_source", "not in file")}
+    if use_file_scale:
+        if found["pixel_size"]:
+            params["analysis"]["pixel_size"] = found["pixel_size"]
+            params["analysis"]["pixel_size_source"] = found["source"]
+        if found["time_interval"]:
+            params["analysis"]["time_resolution"] = found["time_interval"]
+    return found
+
+
+def run_upload(name, data, params_text, use_file_scale=True):
     params = parse_parameters(params_text)
     images, meta = load_stack(name, data)
+    file_scale = apply_file_scale(params, meta, use_file_scale)
     results = run_pipeline(images, params)
     out = summarise_run(results, int(images.shape[0]))
     out.update({"file": name, "shape": list(images.shape), "dtype": str(images.dtype),
-                "preview": preview_png(images),
-                "units": "pixels and frames (pixel size and frame interval are not applied by the engine)"})
+                "preview": preview_png(images), "file_scale": file_scale})
     return out

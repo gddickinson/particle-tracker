@@ -93,7 +93,7 @@ def test_run_upload_tiff(tmp_path):
     import tifffile
     from ptsuite.web.demo import demo_movie
     buf = io.BytesIO()
-    tifffile.imwrite(buf, demo_movie()[0][:12])
+    tifffile.imwrite(buf, demo_movie()[0][:12], photometric="minisblack")
     params = '{"detection": {"method": "classical"}, "tracking": {"method": "classical"}, "classification": {"method": "classical"}}'
     r = client.post("/api/run", files={"file": ("demo.tif", buf.getvalue(), "image/tiff")}, data={"parameters": params})
     assert r.status_code == 200, r.text
@@ -107,3 +107,21 @@ def test_run_upload_rejects_bad_files():
     assert r.status_code == 422
     r = client.post("/api/run", files={"file": ("x.tif", b"not a tiff", "image/tiff")}, data={"parameters": '{"detection": {"method": "bad"}}'})
     assert r.status_code == 422
+
+
+def test_run_uses_scale_from_ome_file():
+    import io
+
+    import tifffile
+    from ptsuite.web.demo import demo_movie
+    buf = io.BytesIO()
+    tifffile.imwrite(buf, demo_movie()[0][:12], ome=True,
+                     metadata={'axes': 'TYX', 'PhysicalSizeX': 0.065, 'PhysicalSizeXUnit': 'µm', 'TimeIncrement': 0.05})
+    params = '{"detection": {"method": "classical"}, "tracking": {"method": "classical"}, "classification": {"method": "classical"}}'
+    j = client.post("/api/run", files={"file": ("x.ome.tif", buf.getvalue(), "image/tiff")}, data={"parameters": params}).json()
+    assert j["file_scale"]["source"] == "OME metadata"
+    assert j["units"]["pixel_size_um"] == 0.065 and j["units"]["time_resolution_s"] == 0.05
+    assert j["analysis"]["units"]["diffusion"] == "µm²/s"
+    off = client.post("/api/run", files={"file": ("x.ome.tif", buf.getvalue(), "image/tiff")},
+                      data={"parameters": params, "use_file_scale": "0"}).json()
+    assert off["units"]["pixel_size_um"] == 0.1      # the typed-in (desktop default) value

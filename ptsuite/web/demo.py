@@ -6,8 +6,9 @@ The movie is simulated by the repo's own ptsuite.synthetic.SyntheticDataGenerato
 scripts/make_demo.py. Seed 40 was picked because its 10 particles cover all
 four simulated motion types and none touches the border clamp.
 
-Units: pixels and frames throughout (the engine does not apply pixel size or
-frame interval; see SESSION_LOG.md).
+Units: positions, detections, tracks and classifier features are in pixels and
+frames. The simulation has no physical scale; the Analysis page applies the
+desktop app's default scale (0.1 um per pixel, 1 s per frame) and says so.
 """
 import copy
 from functools import lru_cache
@@ -177,6 +178,7 @@ def summarise_run(results, n_frames):
         "particles": compact_particles(results["particles"]),
         "tracks": compact_tracks(results["trajectories"]),
         "analysis": results["analysis"],
+        "units": results.get("units", {}),
     }, digits=6)
 
 

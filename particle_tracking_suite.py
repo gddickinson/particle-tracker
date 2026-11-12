@@ -95,6 +95,11 @@ class ProcessingThread(QThread):
             logger.error(error_msg)
             self.error_occurred.emit(error_msg)
 
+# Unit key (in results['analysis']['units']) of each physics parameter
+PHYSICS_UNITS = {'diffusion_coefficients': 'diffusion', 'drift_speeds': 'speed', 'drift_velocities': 'speed',
+                 'confinement_radii': 'length', 'spring_constants': 'rate'}
+
+
 class VisualizationWidget(QWidget):
     """Enhanced visualization widget with research insights"""
 
@@ -242,8 +247,10 @@ class VisualizationWidget(QWidget):
 
                 # Create histogram-like visualization
                 ax.bar(['Mean'], [mean_val], yerr=[std_val], capsize=5)
+                unit = PHYSICS_UNITS.get(param_name)
+                u = analysis.get('units', {}).get(unit, '') if unit else ''
                 ax.set_title(f'{param_name.replace("_", " ").title()}\n(n={count})')
-                ax.set_ylabel('Value')
+                ax.set_ylabel(f'Value ({u})' if u else 'Value')
 
         plt.tight_layout()
 
@@ -373,7 +380,8 @@ class VisualizationWidget(QWidget):
         # Log-scale histogram
         log_coeffs = np.log10(np.array(diffusion_coeffs) + 1e-10)
         ax.hist(log_coeffs, bins=20, alpha=0.7, edgecolor='black')
-        ax.set_xlabel('Log₁₀(Diffusion Coefficient)')
+        d_unit = analysis.get('units', {}).get('diffusion', 'px²/frame')
+        ax.set_xlabel(f'Log₁₀(Diffusion Coefficient / {d_unit})')
         ax.set_ylabel('Frequency')
         ax.set_title('Distribution of Diffusion Coefficients')
 
@@ -395,8 +403,8 @@ class VisualizationWidget(QWidget):
 
         # 2D histogram
         ax.hist2d(all_x, all_y, bins=50, cmap='viridis')
-        ax.set_xlabel('X Position')
-        ax.set_ylabel('Y Position')
+        ax.set_xlabel('X Position (pixels)')
+        ax.set_ylabel('Y Position (pixels)')
         ax.set_title('Spatial Distribution of Particle Positions')
 
     def _plot_population_dynamics(self):
@@ -541,7 +549,7 @@ class ParametersWidget(QWidget):
         self.localization_error.setRange(0.01, 0.5)
         self.localization_error.setValue(0.03)
         self.localization_error.setDecimals(3)
-        classification_layout.addWidget(QLabel("Localization Error:"), 1, 0)
+        classification_layout.addWidget(QLabel("Localization Error (μm):"), 1, 0)
         classification_layout.addWidget(self.localization_error, 1, 1)
 
         classification_group.setLayout(classification_layout)
@@ -861,6 +869,20 @@ class MainWindow(QMainWindow):
                     info_text = f"Loaded: {len(images)} frames, "
                     info_text += f"Size: {images.shape[1]}x{images.shape[2]}, "
                     info_text += f"Type: {images.dtype}"
+
+                    # Prefer the file's own scale over the typed-in defaults, and say so
+                    scale_note = []
+                    if metadata.get('pixel_size'):
+                        self.parameters_widget.pixel_size.setValue(metadata['pixel_size'])
+                        scale_note.append(f"pixel size {metadata['pixel_size']:.4g} μm")
+                    if metadata.get('time_interval'):
+                        self.parameters_widget.time_resolution.setValue(metadata['time_interval'])
+                        scale_note.append(f"frame interval {metadata['time_interval']:.4g} s")
+                    if scale_note:
+                        info_text += f", {' and '.join(scale_note)} from {metadata.get('scale_source', 'file')}"
+                        logger.info(f"Using {', '.join(scale_note)} from {metadata.get('scale_source')}")
+                    else:
+                        info_text += ", no scale in file: check pixel size and time resolution"
                     self.image_info_label.setText(info_text)
 
                     self.process_button.setEnabled(True)
@@ -944,7 +966,7 @@ class MainWindow(QMainWindow):
             return
 
         # Set up table
-        headers = ['Track ID', 'Length', 'Motion Type', 'Confidence', 'Mean X', 'Mean Y']
+        headers = ['Track ID', 'Length (frames)', 'Motion Type', 'Confidence', 'Mean X (px)', 'Mean Y (px)']
         self.results_table.setColumnCount(len(headers))
         self.results_table.setHorizontalHeaderLabels(headers)
         self.results_table.setRowCount(len(trajectories))
@@ -1049,8 +1071,10 @@ class MainWindow(QMainWindow):
         if file_path:
             try:
                 trajectories = self.current_results.get('trajectories', [])
+                units = self.current_results.get('units', {})
+                px, dt = units.get('pixel_size_um'), units.get('time_resolution_s')
 
-                # Create DataFrame
+                # Create DataFrame (positions in pixels, plus um / s when the scale is known)
                 data = []
                 for traj in trajectories:
                     track_id = traj.get('track_id', 0)
@@ -1058,14 +1082,19 @@ class MainWindow(QMainWindow):
                     confidence = traj.get('classification_confidence', 0)
 
                     for i, (x, y, frame) in enumerate(zip(traj['x'], traj['y'], traj['frames'])):
-                        data.append({
+                        row = {
                             'track_id': track_id,
                             'frame': frame,
                             'x': x,
                             'y': y,
                             'motion_type': motion_type,
                             'confidence': confidence
-                        })
+                        }
+                        if px:
+                            row['x_um'], row['y_um'] = x * px, y * px
+                        if dt:
+                            row['time_s'] = frame * dt
+                        data.append(row)
 
                 df = pd.DataFrame(data)
                 df.to_csv(file_path, index=False)

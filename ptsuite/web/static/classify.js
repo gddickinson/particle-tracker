@@ -57,9 +57,9 @@ route('classify', async (args, query) => {
     const kv = obj => `<dl class="kv">${Object.entries(obj).filter(([, v]) => typeof v !== 'object' || v === null)
       .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${fmt(v)}</dd>`).join('')}</dl>`;
     let extra = '';
-    if (r.features) extra = `<h3>Features</h3>${kv(r.features)}`;
-    if (r.parameters) extra = `<h3>Best model parameters</h3>${kv(r.parameters)}<dl class="kv"><dt>AIC</dt><dd>${fmt(r.aic)}</dd></dl>`;
-    if (r.n_tracklets !== undefined) extra = `<h3>Moment scaling spectrum</h3><dl class="kv"><dt>tracklets</dt><dd>${r.n_tracklets}</dd>
+    if (r.features) extra = `<h3>Features <small class="mute">(pixels and frames)</small></h3>${kv(r.features)}`;
+    if (r.parameters) extra = `<h3>Model parameters <small class="mute">(pixels and frames; the Analysis page converts to µm and s)</small></h3>${kv(r.parameters)}<dl class="kv"><dt>AIC</dt><dd>${fmt(r.aic)}</dd></dl>`;
+    if (r.n_tracklets !== undefined) extra = `<h3>Moment scaling spectrum</h3>${r.parameters ? `<p class="mute">D ${fmt(r.parameters.diffusion_coefficient)} px²/frame</p>` : ''}<dl class="kv"><dt>tracklets</dt><dd>${r.n_tracklets}</dd>
       <dt>mean SMSS</dt><dd>${fmt(r.mean_smss)}</dd></dl>`;
     $('#detail').innerHTML = `<h3>Track ${r.track_id}: ${cls(r.motion_type)}</h3>
       ${lines([{ points: msd(r.track), color: color(r.motion_type) }], { xlabel: 'lag (frames)', ylabel: 'MSD (px²)', logx: true, logy: true, height: 200 })}

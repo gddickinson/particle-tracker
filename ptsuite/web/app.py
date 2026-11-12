@@ -105,13 +105,13 @@ def classify(body: dict = Body(...)):
 
 
 @app.post("/api/run")
-async def run(file: UploadFile = File(...), parameters: str = Form("")):
+async def run(file: UploadFile = File(...), parameters: str = Form(""), use_file_scale: str = Form("1")):
     """Full pipeline on an uploaded image stack (TIFF/OME-TIFF, ND2, PNG/JPEG)."""
     data = await file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "file larger than 500 MB")
     try:
-        return run_upload(file.filename, data, parameters)
+        return run_upload(file.filename, data, parameters, use_file_scale not in ("0", "false", ""))
     except RunError as e:
         raise HTTPException(422, str(e))
 

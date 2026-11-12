@@ -1,10 +1,13 @@
 """The full analysis pipeline (detect -> track -> classify -> analyse), Qt-free.
 
 Moved from particle_tracking_suite.ProcessingThread.run so the desktop GUI and
-the web app run exactly the same steps. Units: everything is in pixels and
-frames. The 'analysis' parameters (time_resolution, pixel_size) and the
-classification 'localization_error' are recorded in the results but, as in the
-desktop app, are not passed to the engine (see SESSION_LOG.md).
+the web app run exactly the same steps.
+
+Units (see ptsuite/units.py): detection, tracking and classification work in
+pixels and frames. The 'analysis' parameters pixel_size (um per pixel) and
+time_resolution (s per frame) go to AnalysisEngine, which reports derived
+quantities in um and s; the classification localization_error (um) is given to
+aTrack in pixels. results['units'] states what was used.
 """
 
 import logging
@@ -17,6 +20,7 @@ from .classification import TrajectoryClassifier
 from .detection import ParticleDetector
 from .optional import HAS_ADVANCED_ALGORITHMS
 from .tracking import ParticleTracker
+from .units import Units
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +46,14 @@ class Components:
         # Update parameters
         self.detector.update_parameters(detection_params)
         self.tracker.update_parameters(tracking_params)
+
+        # Physical scale: AnalysisEngine converts derived quantities; aTrack needs its
+        # localisation error in the trajectory units (pixels).
+        self.analyzer.analysis_params.update(parameters.get('analysis', {}))
+        self.units = Units.from_params(self.analyzer.analysis_params)
+        loc_px = self.units.localization_error_px(classification_params.get('localization_error'))
+        if loc_px is not None and self.classifier.atrack_classifier is not None:
+            self.classifier.atrack_classifier.localization_error = loc_px
 
 
 def detect_all(detector: ParticleDetector, images, detection_params: Dict,
@@ -121,6 +133,9 @@ def run_pipeline(images, parameters: Dict, components: Optional[Components] = No
             'tracking': c.tracker.method,
             'classification': c.classifier.method
         },
+        'units': {**c.units.describe(),
+                  'localization_error_px': (c.classifier.atrack_classifier.localization_error
+                                            if c.classifier.atrack_classifier is not None else None)},
         'research_methods_available': HAS_ADVANCED_ALGORITHMS,
         'timestamp': datetime.now().isoformat(),
         'version': '2.0.0_integrated'
