@@ -46,8 +46,18 @@
 4. high_confidence_tracks counts tracks (mean detection confidence > 0.8); high_confidence_localizations added.
 5. README: published performance figures labelled as such; LoG/DoG/wavelet and IMM claims replaced by what is implemented.
 
-Still open (needs George's decision):
-- Rule-based classifier calls most free-diffusion tracks 'confined': straightness (end-to-end / path length) < 0.2
-  is typical for Brownian tracks of 40-100 points (simulated: 38/40 and 40/40 'confined').
-- The TensorFlow DL-MSS path still computes its "MSS" from summed step lengths (not displacements) per tracklet.
-- DeepSinse without TensorFlow retries training on every frame.
+Still open: none of the items listed earlier (resolved below).
+
+## 2026-11-12 (later): last three follow-ups
+1. Rule-based 'confined' now uses length-independent criteria: Saxton/Simson confinement level > 3.16
+   (ptsuite/confinement.py, same as the sibling repo particle_tracking), an MSD plateau (late slope < 0.4 and > 0.4
+   below the early slope), or a flat MSD (slope < 0.3); straightness < 0.2 is no longer used. Simulated free diffusion:
+   86 % brownian / 11.5 % confined at 40 points, 98.5 % / 1.5 % at 100 points (was almost all confined);
+   Ornstein-Uhlenbeck k = 0.3 / 1.0 at 100 points: 83 % / 88 % confined; weak confinement (k = 0.1) stays mostly
+   brownian. Demo (classical tracks): 7 brownian, 2 confined, 2 directed, 1 undetermined. JS port + fixture updated.
+2. DL-MSS TensorFlow path: MSS from displacement moments via the shared ptsuite.mss.moment_scaling_spectrum; tracklets
+   under 10 points are ignored instead of counting as SMSS 0 (thresholds of that path unchanged; untested with TF here).
+3. DeepSinse without TensorFlow: one log message and the ROI-scoring fallback for all frames; a failed training is
+   not retried.
+Checks: pytest 58 passed, test_web 26 passed, node 9 cases ok, static + local app 7/7 routes ok, phone 0 px overflow,
+GUI offscreen ok.
